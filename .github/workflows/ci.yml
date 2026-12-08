@@ -14,8 +14,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -B -m unittest discover -s tests -v
-      - run: python -m pip wheel --no-deps . -w dist
-      - run: python -m pip install --no-deps dist/*.whl
+      - run: python -m pip wheel --no-deps . -w "$RUNNER_TEMP/wheelhouse"
+      - run: python -m pip install --no-deps "$RUNNER_TEMP"/wheelhouse/*.whl
       - name: Smoke-test the installed package outside the checkout
         working-directory: ${{ runner.temp }}
         run: python -B -m understanding_v2 reproduce

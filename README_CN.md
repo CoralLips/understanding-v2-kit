@@ -14,7 +14,26 @@ python -m understanding_v2 reproduce --lang cn
 python -B -m unittest discover -s tests -v
 ```
 
-也可以离线安装本地成品，执行 `python -m pip install --no-index --no-deps dist/understanding_v2_kit-0.1.0-py3-none-any.whl`。从源码安装可执行 `python -m pip install .`，构建需要 setuptools 和 wheel。安装后也可用 `understanding-v2` 命令。
+也可以离线安装本地成品，执行 `python -m pip install --no-index --no-deps dist/understanding_v2_kit-0.2.0-py3-none-any.whl`。从源码安装可执行 `python -m pip install .`，构建需要 setuptools 和 wheel。安装后也可用 `understanding-v2` 命令。
+
+## 第七篇专著第 2.0 版的三个计算器
+
+工具包 0.2.0 新增三个命令，对应单方程框架第 3.0 版的交付与核验决策。Python 函数与模块同名，例如 `from understanding_v2.confirm import confirm`。函数保留精确有理数。三个新命令加 `--exact` 后，非整数结果会以分数字符串写入 JSON。
+
+```sh
+python -m understanding_v2 upkeep --k 5 --horizon 8 --beta 1/4 --lang cn
+python -m understanding_v2 confirm --q 1/2 --t 1/5 --s 1/100 --alpha 1/10 --nu 2/5 --exact --lang cn
+python -m understanding_v2 bellman --horizon 2 --lang cn
+python -m understanding_v2 bellman --horizon 8 --lang cn
+```
+
+| 命令 | 怎样读示范结果 |
+|---|---|
+| `upkeep` | 补丁与重构都能保证零错。五个特例要用八期，补丁花 15，重构花 12。四个特例打平，五个首次严格值得重构；只有三个特例时，要到二十期才打平。边界字段也能指出门槛反向、没有门槛或始终平价。 |
+| `confirm` | 只能问一次，误收与误拒各亏 1。用上面这组参数，先问再选择性验收花 0.19，直接验收花 0.20。正向答复区间内，虚报率 0.50 时付费问打平，从 0.60 起连免费问也省不下钱。把反向答复也算进去，免费零收益区间为 [0.60, 0.975]。其中 0.90 完全无信息，其余点仍传递信息，但最低决策成本不变。基准按输入的先验与价格选取不问时的最优行动。 |
+| `bellman` | 真机验收一次花 4。用两期时直接打补丁花 7.5，先查花 7.75。用八期时先查花 10，直接改建至少花 12。好件沿用，坏件重构；各条可达分支的选择见 `after_check`。 |
+
+`upkeep --help` 和 `bellman --help` 可查看安装费、初始规模与规模增速等参数。原有 `split` 比较分类时残留的执行错误，新增 `upkeep` 比较两个零错方案长期要花的维护费。原有七个命令继续按 0.1.0 的方式运行。
 
 ## 两层分别回答什么
 
@@ -49,6 +68,8 @@ assert plan.within_budget and plan.replay("已退款") == ("排除", 1)
 ## 引用
 
 系列第七篇《理解的结构：现实锚定、概念网络与实践诊断》，专著 v1.1，理论框架 v2.0。[DOI 10.5281/zenodo.24910588](https://doi.org/10.5281/zenodo.24910588) 作者梁成奕（Chengyi Liang），ORCID 0000-0001-5120-217X。
+
+第七篇第 2.0 版《理解的结构：何时核验，何时重构，何时行动》，理论框架第 3.0 版。[DOI 10.5281/zenodo.24972102](https://doi.org/10.5281/zenodo.24972102)。[全版本系列 DOI](https://doi.org/10.5281/zenodo.24910587) 是 24910587，上一段的 24910588 对应第 1.1 版。
 
 1. Formal Models of Understanding and Semantic Information. [10.5281/zenodo.24460714](https://doi.org/10.5281/zenodo.24460714)
 2. What Carries from One Inference to the Next?. [10.5281/zenodo.24594966](https://doi.org/10.5281/zenodo.24594966)

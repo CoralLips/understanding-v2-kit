@@ -8,6 +8,9 @@ from fractions import Fraction
 from math import inf
 
 from . import layer1, layer2
+from .bellman import bellman
+from .confirm import confirm
+from .upkeep import upkeep
 
 
 _QUESTIONS = {
@@ -97,6 +100,30 @@ def _add_arguments():
     p.add_argument("--shared-overlap", type=int, help="recognizable ports shared by two observers of the same port")
 
     command("reproduce", "check canonical analytical examples using the installed solvers")
+    upkeep_cmd = command("upkeep", "compare zero-error patch and abstraction costs and their boundaries")
+    bellman_cmd = command("bellman", "choose a direct edit or a perfect check followed by a conditional edit")
+    confirm_cmd = command("confirm", "price one noisy verbal report against optimal acceptance, rejection or testing")
+    for practical in (upkeep_cmd, bellman_cmd, confirm_cmd):
+        practical.add_argument("--exact", action="store_true",
+                               help="write noninteger rational results as exact fraction strings")
+    for structural in (upkeep_cmd, bellman_cmd):
+        structural.add_argument("--k", "--exceptions", type=int, default=5, help="number of exceptions")
+        structural.add_argument("--horizon", "--H", default="8", help="future maintenance exposure")
+        structural.add_argument("--beta", default="1/4", help="maintenance cost per unit of size and exposure")
+        structural.add_argument("--patch-base", default="0", help="fixed cost of installing patches")
+        structural.add_argument("--patch-edit", default="1", help="installation cost per exception")
+        structural.add_argument("--patch-size", default="1", help="added patch size per exception")
+        structural.add_argument("--split-edit", default="8", help="one-time installation cost of the abstraction")
+        structural.add_argument("--split-size", default="2", help="fixed added size of the abstraction")
+        structural.add_argument("--split-growth", default="0", help="added abstraction size per exception")
+    bellman_cmd.add_argument("--q", "--bad-prior", default="1/2", help="prior probability of a broken build")
+    bellman_cmd.add_argument("--check-fee", default="4", help="price of the perfect execution test")
+    bellman_cmd.add_argument("--loss-per-exception", default="2", help="loss per unhandled exception per use in a broken build")
+    confirm_cmd.add_argument("--q", "--bad-prior", default="1/2", help="prior probability of a bad item")
+    confirm_cmd.add_argument("--t", "--test-fee", default="1/5", help="price of the perfect test (unit mistake loss)")
+    confirm_cmd.add_argument("--s", "--speech-fee", default="1/100", help="price of asking for one verbal report")
+    confirm_cmd.add_argument("--alpha", default="1/10", help="probability of a negative reply given a good item")
+    confirm_cmd.add_argument("--nu", default="2/5", help="probability of a positive reply given a bad item")
     return top
 
 
@@ -208,6 +235,23 @@ def _evaluate(args):
             result["optimal_spans"] = layer2.optimal_spans(args.ports, args.readers)
         explanation = ("Each relation is certified only when every required reader recovers the binding.",
                        "只有每个必需的读者都认清了指代，这批新关系才算掌握。")
+    elif args.command in ("upkeep", "bellman"):
+        costs = {name: getattr(args, name) for name in (
+            "k", "horizon", "beta", "patch_base", "patch_edit", "patch_size",
+            "split_edit", "split_size", "split_growth")}
+        if args.command == "upkeep":
+            result = upkeep(**costs)
+            explanation = ("Both implementations make zero execution errors. The boundaries compare their installation and maintenance bills.",
+                           "两种结构都严格零错。门槛比较的是一次安装费和使用期内的维护费。")
+        else:
+            result = bellman(**costs, q=args.q, check_fee=args.check_fee,
+                             loss_per_exception=args.loss_per_exception)
+            explanation = ("A perfect check reveals the build state. Each observed branch then selects its own cheapest edit.",
+                           "真机测试揭示构建状态。好件和坏件可以分别选择代价最低的终局行动。")
+    elif args.command == "confirm":
+        result = confirm(args.q, args.t, args.s, args.alpha, args.nu)
+        explanation = ("A verbal report can change the posterior without changing the best action. Values use the best no-report policy as the baseline.",
+                       "口头回复可以改变对坏件的判断却不改变最优行动。收益以不问时的最佳行动为基准。")
     else:
         result = canonical_examples()
         explanation = ("These finite calculations reproduce canonical examples, not the monograph's Monte Carlo runs.",
@@ -215,14 +259,16 @@ def _evaluate(args):
     return {**result, "explanation": explanation[int(lang)]}
 
 
-def _serializable(value):
+def _serializable(value, exact=False):
     if isinstance(value, dict):
-        return {k: _serializable(v) for k, v in value.items()}
+        return {k: _serializable(v, exact) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [_serializable(v) for v in value]
+        return [_serializable(v, exact) for v in value]
     if isinstance(value, Fraction):
         if value.denominator == 1:
             return value.numerator
+        if exact:
+            return str(value)
         try:
             return float(value)
         except OverflowError:
@@ -237,7 +283,8 @@ def main(argv=None):
         result = _evaluate(args)
     except ValueError as exc:
         parser.error(str(exc))
-    output = json.dumps(_serializable(result), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    payload = _serializable(result, exact=getattr(args, "exact", False))
+    output = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     if hasattr(sys.stdout, "buffer") and not sys.stdout.isatty():
         sys.stdout.buffer.write(output.encode("utf-8"))
     else:

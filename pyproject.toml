@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "understanding-v2-kit"
-version = "0.1.0"
-description = "Finite grounding, counterexamples and concept-network decisions for Paper 7"
+version = "0.2.0"
+description = "Exact grounding, maintenance, confirmation and check-or-rebuild decisions for Paper 7"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
